@@ -101,127 +101,323 @@ HTML_PAGE = """
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live Weather Station</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-    <style>
-        body {
-            background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
-            color: #ffffff;
-            font-family: 'Inter', sans-serif;
-            min-height: 100vh;
-            margin: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .glass-panel {
-            background: rgba(255, 255, 255, 0.15);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            border-radius: 1.5rem;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-        }
-        .stat-card {
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            transition: transform 0.2s ease, background 0.2s ease;
-        }
-        .stat-card:hover {
-            transform: translateY(-5px);
-            background: rgba(255, 255, 255, 0.15);
-        }
-        .fade-in {
-            animation: fadeIn 0.5s ease-in;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weather Station — BMP280</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --sky-top: #c5d8e8;
+      --sky-mid: #e8eef3;
+      --sky-bottom: #f3f0ea;
+      --ink: #1a2332;
+      --ink-soft: #4a5568;
+      --line: rgba(26, 35, 50, 0.12);
+      --temp: #c45c26;
+      --press: #2a6f8f;
+      --hum: #3d7a6a;
+      --live: #2d8a4e;
+      --panel: rgba(255, 255, 255, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: "Outfit", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(255, 255, 255, 0.7), transparent 50%),
+        radial-gradient(ellipse 60% 40% at 85% 20%, rgba(180, 210, 230, 0.5), transparent 45%),
+        linear-gradient(165deg, var(--sky-top) 0%, var(--sky-mid) 45%, var(--sky-bottom) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.25rem 3rem;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .station {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 42rem;
+      animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(1.25rem);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .brand {
+      text-align: center;
+      margin-bottom: 2.5rem;
+      animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+    }
+
+    .brand h1 {
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(2.4rem, 7vw, 3.5rem);
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+
+    .brand p {
+      margin-top: 0.6rem;
+      font-size: 0.95rem;
+      font-weight: 400;
+      color: var(--ink-soft);
+      letter-spacing: 0.02em;
+    }
+
+    .hero-reading {
+      text-align: center;
+      margin-bottom: 2.25rem;
+      padding: 1.75rem 1rem 2rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+    }
+
+    .hero-reading .label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      margin-bottom: 0.5rem;
+    }
+
+    .hero-reading .value {
+      font-family: "IBM Plex Mono", monospace;
+      font-weight: 500;
+      font-size: clamp(4rem, 14vw, 6.5rem);
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--temp);
+    }
+
+    .hero-reading .unit {
+      font-family: "Outfit", sans-serif;
+      font-size: 0.35em;
+      font-weight: 500;
+      color: var(--ink-soft);
+      margin-left: 0.15em;
+      vertical-align: super;
+    }
+
+    .secondary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+      margin-bottom: 1.75rem;
+      animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+    }
+
+    .metric {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 1.5rem 1.25rem;
+      text-align: center;
+      transition: background 0.25s ease;
+    }
+
+    .metric:hover {
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .metric .label {
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      margin-bottom: 0.45rem;
+    }
+
+    .metric .value {
+      font-family: "IBM Plex Mono", monospace;
+      font-weight: 500;
+      font-size: clamp(1.75rem, 5vw, 2.35rem);
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .metric .unit {
+      font-family: "Outfit", sans-serif;
+      font-size: 0.55em;
+      font-weight: 500;
+      color: var(--ink-soft);
+      margin-left: 0.2em;
+    }
+
+    .metric.pressure .value {
+      color: var(--press);
+    }
+
+    .metric.humidity .value {
+      color: var(--hum);
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+      animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+    }
+
+    .pulse {
+      position: relative;
+      width: 0.55rem;
+      height: 0.55rem;
+      flex-shrink: 0;
+    }
+
+    .pulse span {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: var(--live);
+    }
+
+    .pulse span:first-child {
+      animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+      opacity: 0.45;
+    }
+
+    @keyframes ping {
+      75%,
+      100% {
+        transform: scale(2.4);
+        opacity: 0;
+      }
+    }
+
+    .status .time {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.9em;
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .tick {
+      animation: flash 0.35s ease;
+    }
+
+    @keyframes flash {
+      from {
+        opacity: 0.45;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .secondary {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
-<body class="p-4 sm:p-8">
-    <div class="glass-panel w-full max-w-4xl p-8 sm:p-10 fade-in">
-        <div class="text-center mb-10">
-            <h1 class="text-4xl sm:text-5xl font-bold tracking-tight mb-3">Weather Station</h1>
-            <p class="text-lg text-blue-100 opacity-90">Real-time Environmental Monitoring</p>
-        </div>
+<body>
+  <main class="station">
+    <header class="brand">
+      <h1>Weather Station</h1>
+      <p>BMP280 · Real-time environmental monitoring</p>
+    </header>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <!-- Temperature Card -->
-            <div class="stat-card rounded-2xl p-6 flex flex-col items-center justify-center">
-                <div class="bg-orange-400 bg-opacity-20 p-4 rounded-full mb-4">
-                    <svg class="w-10 h-10 text-orange-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
-                    </svg>
-                </div>
-                <h2 class="text-xl font-semibold text-blue-100 mb-1">Temperature</h2>
-                <div class="text-4xl sm:text-5xl font-bold">
-                    <span id="temp">--.-</span><span class="text-2xl sm:text-3xl ml-1 text-blue-200">°C</span>
-                </div>
-            </div>
+    <section class="hero-reading" aria-label="Temperature">
+      <div class="label">Temperature</div>
+      <div class="value" id="temp">--.-<span class="unit">°C</span></div>
+    </section>
 
-            <!-- Pressure Card -->
-            <div class="stat-card rounded-2xl p-6 flex flex-col items-center justify-center">
-                <div class="bg-blue-400 bg-opacity-20 p-4 rounded-full mb-4">
-                    <svg class="w-10 h-10 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path>
-                    </svg>
-                </div>
-                <h2 class="text-xl font-semibold text-blue-100 mb-1">Pressure</h2>
-                <div class="text-4xl sm:text-5xl font-bold">
-                    <span id="press">----.-</span><span class="text-xl sm:text-2xl ml-1 text-blue-200">hPa</span>
-                </div>
-            </div>
+    <section class="secondary" aria-label="Pressure and humidity">
+      <div class="metric pressure">
+        <div class="label">Pressure</div>
+        <div class="value" id="press">----.-<span class="unit">hPa</span></div>
+      </div>
+      <div class="metric humidity">
+        <div class="label">Humidity</div>
+        <div class="value" id="hum">--.-<span class="unit">%</span></div>
+      </div>
+    </section>
 
-            <!-- Humidity Card -->
-            <div class="stat-card rounded-2xl p-6 flex flex-col items-center justify-center">
-                <div class="bg-teal-400 bg-opacity-20 p-4 rounded-full mb-4">
-                    <svg class="w-10 h-10 text-teal-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                    </svg>
-                </div>
-                <h2 class="text-xl font-semibold text-blue-100 mb-1">Humidity</h2>
-                <div class="text-4xl sm:text-5xl font-bold">
-                    <span id="hum">--.-</span><span class="text-2xl sm:text-3xl ml-1 text-blue-200">%</span>
-                </div>
-            </div>
-        </div>
-
-        <div class="flex items-center justify-center space-x-2 text-sm text-blue-200 bg-black bg-opacity-10 rounded-full py-2 px-4 w-max mx-auto">
-            <span class="relative flex h-3 w-3">
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-              <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
-            </span>
-            <span>Live updates • Last reading: <span id="time" class="font-mono ml-1 text-white">--:--:--</span></span>
-        </div>
+    <div class="status">
+      <div class="pulse" aria-hidden="true">
+        <span></span>
+        <span></span>
+      </div>
+      <span>Live updates · Last reading: <span class="time" id="time">--:--:--</span></span>
     </div>
+  </main>
 
-    <script>
-        async function fetchWeatherData() {
-            try {
-                const response = await fetch('/api/data');
-                const data = await response.json();
+  <script>
+    function flash(el) {
+      el.classList.remove("tick");
+      void el.offsetWidth;
+      el.classList.add("tick");
+    }
 
-                // Update DOM elements
-                document.getElementById('temp').textContent = data.temperature.toFixed(1);
-                document.getElementById('press').textContent = data.pressure.toFixed(1);
-                document.getElementById('hum').textContent = data.humidity.toFixed(1);
-                document.getElementById('time').textContent = data.time;
-            } catch (error) {
-                console.error('Error fetching weather data:', error);
-            }
-        }
+    async function fetchWeatherData() {
+      try {
+        const response = await fetch("/api/data");
+        const data = await response.json();
 
-        // Fetch immediately on load
-        fetchWeatherData();
+        const tempEl = document.getElementById("temp");
+        const pressEl = document.getElementById("press");
+        const humEl = document.getElementById("hum");
 
-        // Setup polling interval (every 2 seconds to match sensor loop)
-        setInterval(fetchWeatherData, 2000);
-    </script>
+        tempEl.innerHTML = data.temperature.toFixed(1) + '<span class="unit">°C</span>';
+        pressEl.innerHTML = data.pressure.toFixed(1) + '<span class="unit">hPa</span>';
+        humEl.innerHTML = data.humidity.toFixed(1) + '<span class="unit">%</span>';
+        document.getElementById("time").textContent = data.time;
+
+        flash(tempEl);
+        flash(pressEl);
+        flash(humEl);
+      } catch (error) {
+        console.error("Error fetching weather data:", error);
+      }
+    }
+
+    fetchWeatherData();
+    setInterval(fetchWeatherData, 2000);
+  </script>
 </body>
 </html>
 """
